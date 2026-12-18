@@ -2,6 +2,44 @@ plugins {
     id 'com.android.application'
 }
 
+def keystore = file('keystore.jks')
+
+def latestGitVersion = {
+    def path = providers.environmentVariable('PATH')
+        .orElse(providers.environmentVariable('Path'))
+        .orElse('')
+        .get()
+    def git = path.split(java.util.regex.Pattern.quote(File.pathSeparator))
+        .findAll { it }
+        .collectMany { [new File(it, 'git'), new File(it, 'git.exe')] }
+        .find { it.isFile() && it.canExecute() }
+    if (!git) return null
+    def exec = providers.exec {
+        workingDir = layout.projectDirectory.asFile
+        commandLine git.absolutePath, '-c', 'safe.directory=*', 'tag', '--merged', 'HEAD', '--sort=-v:refname'
+        ignoreExitValue = true
+    }
+    if (exec.result.get().exitValue != 0) return null
+    exec.standardOutput.asText.get()
+        .readLines()
+        .collect { it.trim() }
+        .find { it ==~ /^v\d+\.\d+\.\d+$/ }
+        ?.substring(1)
+}
+
+def envVersionCode = providers.environmentVariable('VERSION_CODE')
+    .filter { !it.isBlank() }
+    .map { it.toInteger() }
+    .orNull
+def envVersionName = providers.environmentVariable('VERSION_NAME')
+    .filter { !it.isBlank() }
+    .orNull
+def gitVersion = (envVersionCode != null && envVersionName != null) ? null : latestGitVersion()
+def resolvedVersionName = envVersionName ?: gitVersion ?: '0.0.0-dev'
+def resolvedVersionCode = envVersionCode ?: (gitVersion
+    ? gitVersion.tokenize('.').collect { it.toInteger() }.with { it[0] * 1_000_000 + it[1] * 1_000 + it[2] }
+    : 1)
+
 android {
     namespace 'com.pexers.ojornallusitano'
     compileSdk 37
@@ -10,19 +48,17 @@ android {
         applicationId "com.pexers.ojornallusitano"
         minSdk 24
         targetSdk 37
-        versionCode 27
-        versionName "1.3.4"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
         release {
-            // You need to specify either an absolute path or include the
-            // keystore file in the same directory as the build.gradle file.
-            storeFile file("keystore.jks")
-            storePassword System.getenv("SIGNING_STORE_PASSWORD")
-            keyAlias System.getenv("SIGNING_KEY_ALIAS")
-            keyPassword System.getenv("SIGNING_KEY_PASSWORD")
+            storeFile keystore
+            storePassword providers.environmentVariable('SIGNING_STORE_PASSWORD').orNull
+            keyAlias providers.environmentVariable('SIGNING_KEY_ALIAS').orNull
+            keyPassword providers.environmentVariable('SIGNING_KEY_PASSWORD').orNull
         }
     }
 
@@ -31,7 +67,7 @@ android {
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (keystore.exists()) signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
