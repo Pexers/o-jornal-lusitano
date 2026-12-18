@@ -1,12 +1,6 @@
 <div align="center">
 
-<h1>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset=".github/assets/logo-light.png">
-    <img src=".github/assets/logo-light.png" alt="O Jornal Lusitano" width="374" height="64">
-  </picture>
-</h1>
+<h1><img src=".github/assets/logo.png" alt="" width="64" height="64"><img src=".github/assets/wordmark.svg" alt="O Jornal Lusitano" width="308" height="64"></h1>
 
 **Portuguese newspapers, one tap away.**
 
